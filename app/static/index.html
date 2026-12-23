@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mass Video Downloader — yt-dlp</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3v12m0 0l-4-4m4 4l4-4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Mass Video Downloader</h1>
+          <p class="subtitle">Concurrent batch downloader powered by <code>yt-dlp</code></p>
+        </div>
+      </div>
+
+      <div class="status-pills">
+        <span class="pill" id="pill-ytdlp">yt-dlp: checking...</span>
+        <span class="pill" id="pill-ffmpeg">ffmpeg: checking...</span>
+        <span class="pill pill-live" id="pill-sse">Connecting...</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="panel controls-panel">
+        <section class="card">
+          <div class="card-header">
+            <h2>Add Video Links</h2>
+            <span class="badge" id="url-count-badge">0 links</span>
+          </div>
+
+          <label class="sr-only" for="urls-input">Paste video or playlist URLs</label>
+          <textarea
+            id="urls-input"
+            rows="8"
+            placeholder="Paste YouTube video, Shorts, or playlist URLs here (one per line or space-separated)...&#10;&#10;https://www.youtube.com/watch?v=...&#10;https://youtu.be/...&#10;https://www.youtube.com/playlist?list=..."
+          ></textarea>
+
+          <div class="input-actions">
+            <label class="btn btn-secondary btn-sm file-btn">
+              Import .txt
+              <input type="file" id="import-file" accept=".txt,text/plain" hidden />
+            </label>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-input">Clear</button>
+            <button type="button" class="btn btn-primary" id="btn-enqueue">
+              Download All
+            </button>
+          </div>
+          <p class="hint" id="form-feedback" role="status"></p>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>Quality &amp; Batch Settings</h2>
+            <span class="save-indicator" id="save-indicator">Saved</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="setting-quality">Quality</label>
+              <select id="setting-quality">
+                <option value="best">Best Available (Highest)</option>
+                <option value="2160">4K UHD (2160p max)</option>
+                <option value="1440">2K QHD (1440p max)</option>
+                <option value="1080">Full HD (1080p max)</option>
+                <option value="720">HD (720p max)</option>
+                <option value="480">SD (480p max)</option>
+                <option value="360">Low (360p max)</option>
+                <option value="audio_mp3">Audio Only (MP3)</option>
+                <option value="audio_best">Audio Only (Original Best)</option>
+              </select>
+            </div>
+
+            <div class="field" id="container-field">
+              <label for="setting-container">Container Format</label>
+              <select id="setting-container">
+                <option value="mp4">MP4 (Universal)</option>
+                <option value="mkv">MKV (Lossless Mux)</option>
+                <option value="webm">WebM</option>
+                <option value="auto">Auto (yt-dlp Best)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="setting-concurrency">Simultaneous Downloads</label>
+              <span class="value-chip" id="concurrency-value">3 at once</span>
+            </div>
+            <input type="range" id="setting-concurrency" min="1" max="8" step="1" value="3" />
+          </div>
+
+          <div class="field">
+            <label for="setting-output-dir">Save Folder</label>
+            <div class="path-row">
+              <input type="text" id="setting-output-dir" placeholder="C:\Users\...\Downloads\VideoDownloader" />
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-pick-folder" title="Browse folder">Browse</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-open-folder" title="Open folder">Open</button>
+            </div>
+          </div>
+
+          <div class="toggles">
+            <label class="toggle">
+              <input type="checkbox" id="setting-expand-playlists" checked />
+              <span>Expand playlist &amp; channel URLs into parallel jobs</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="setting-skip-existing" checked />
+              <span>Skip already downloaded files</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="setting-subtitles" />
+              <span>Download English subtitles</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="setting-embed-thumbnail" />
+              <span>Embed video thumbnail</span>
+            </label>
+          </div>
+        </section>
+      </aside>
+
+      <section class="panel queue-panel">
+        <div class="card queue-header-card">
+          <div class="stats-row">
+            <div class="stat">
+              <span class="stat-label">Total</span>
+              <strong id="stat-total">0</strong>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Active</span>
+              <strong class="accent" id="stat-active">0</strong>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Queued</span>
+              <strong id="stat-queued">0</strong>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Completed</span>
+              <strong class="success" id="stat-completed">0</strong>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Failed</span>
+              <strong class="danger" id="stat-failed">0</strong>
+            </div>
+            <div class="stat stat-speed">
+              <span class="stat-label">Total Speed</span>
+              <strong id="stat-speed">0 MB/s</strong>
+            </div>
+          </div>
+
+          <div class="overall-progress">
+            <div class="overall-track">
+              <div class="overall-fill" id="overall-progress-fill" style="width: 0%"></div>
+            </div>
+            <span class="overall-pct" id="overall-progress-text">0%</span>
+          </div>
+
+          <div class="queue-toolbar">
+            <div class="filter-tabs" role="tablist">
+              <button type="button" class="tab active" data-filter="all">All</button>
+              <button type="button" class="tab" data-filter="active">Active</button>
+              <button type="button" class="tab" data-filter="queued">Queued</button>
+              <button type="button" class="tab" data-filter="completed">Completed</button>
+              <button type="button" class="tab" data-filter="error">Failed</button>
+            </div>
+            <div class="bulk-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-retry-failed">Retry Failed</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-all">Cancel All</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-finished">Clear Finished</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="queue-list" id="queue-list">
+          <div class="empty-state" id="empty-state">
+            <div class="empty-icon">▶</div>
+            <h3>No downloads in queue</h3>
+            <p>Paste one or more YouTube links on the left, pick your quality, and click <strong>Download All</strong>.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
