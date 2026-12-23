@@ -258,7 +258,16 @@ function renderJobCard(job) {
   if (job.resolution) metaParts.push(`<span>${escapeHtml(job.resolution)}</span>`);
   if (job.channel) metaParts.push(`<span>${escapeHtml(job.channel)}</span>`);
 
-  const metricParts = [`${(job.progress || 0).toFixed(0)}%`];
+  const metricParts = [];
+  if (job.status === "fetching") {
+    metricParts.push("Fetching video info...");
+  } else if (job.status === "resolving") {
+    metricParts.push("Expanding playlist...");
+  } else if (job.status === "merging") {
+    metricParts.push("Merging streams...");
+  } else {
+    metricParts.push(`${(job.progress || 0).toFixed(0)}%`);
+  }
   if (job.total_bytes) {
     metricParts.push(`${formatBytes(job.downloaded_bytes)} / ${formatBytes(job.total_bytes)}`);
   } else if (job.downloaded_bytes > 0) {

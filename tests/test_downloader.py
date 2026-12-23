@@ -266,3 +266,32 @@ def test_cancel_and_retry(tmp_path: Path) -> None:
     finally:
         manager.shutdown()
 
+
+def test_active_live_stream_fails_fast(tmp_path: Path) -> None:
+    class _LiveFake(_FakeYoutubeDL):
+        def extract_info(self, url: str, download: bool = False) -> dict[str, Any]:
+            return {
+                "id": "live1",
+                "title": "Live Stream",
+                "is_live": True,
+                "live_status": "is_live",
+            }
+
+    manager = DownloadManager(
+        settings_path=tmp_path / "settings.json",
+        ydl_factory=lambda opts: _LiveFake(opts),
+    )
+    try:
+        settings = manager.get_settings()
+        settings.output_dir = str(tmp_path / "dl")
+        manager.update_settings(settings)
+
+        jobs = manager.enqueue_urls(["https://youtu.be/live1"])
+        job_id = jobs[0].id
+        assert _wait_until(lambda: manager.get_job(job_id).status == JobStatus.error)
+        job = manager.get_job(job_id)
+        assert job is not None
+        assert "live stream" in (job.error or "").lower()
+    finally:
+        manager.shutdown()
+

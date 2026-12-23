@@ -548,6 +548,9 @@ class DownloadManager:
                 "postprocessor_hooks": [postprocessor_hook],
                 **fmt_opts,
             }
+            if shutil.which("node"):
+                ydl_opts["js_runtimes"] = {"node": {}}
+                ydl_opts["remote_components"] = ["ejs:github"]
 
             with self._ydl_factory(ydl_opts) as ydl:
                 info = ydl.extract_info(job.url, download=False)
@@ -567,6 +570,17 @@ class DownloadManager:
                             rt.job.resolution = f"{height}p"
                         elif job.quality in (QualityPreset.audio_mp3, QualityPreset.audio_best):
                             rt.job.resolution = "Audio"
+
+                    if info.get("is_live"):
+                        raise RuntimeError(
+                            "Active live stream detected — live broadcasts cannot be batch-downloaded until they finish."
+                        )
+                    if info.get("live_status") == "is_upcoming":
+                        raise RuntimeError(
+                            "Scheduled premiere or upcoming live stream has not started yet."
+                        )
+
+                    with self._lock:
                         rt.job.status = JobStatus.downloading
                         rt.job.updated_at = time.time()
                         self._emit_job(rt, force=True)
